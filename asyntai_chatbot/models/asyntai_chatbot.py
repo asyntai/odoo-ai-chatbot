@@ -203,11 +203,26 @@ class AsyntaiChatbot(models.AbstractModel):
         Signed with the feed token, so only this site can ask. Returns
         (ok, message). Never raises.
         """
-        site_id = self.site_id()
-        token = self.feed_token()
-        if not site_id or not token:
+        if not self.site_id() or not self.feed_token():
             return False, 'Connect your site first.'
 
+        code = self._send_changed()
+        if code is None:
+            return False, ('Could not reach Asyntai. Check that this server can '
+                           'make outgoing HTTPS requests.')
+        if code in (200, 202):
+            return True, 'Asyntai is reading your site again. This takes a few minutes.'
+        if code == 403:
+            return False, ('Asyntai did not accept the request. Press Connect again '
+                           'to share your pages and products.')
+        return False, 'Asyntai answered %s. Please try again later.' % code
+
+    @api.model
+    def _send_changed(self):
+        """POST the signed "changed" notice. The HTTP status, or None when
+        Asyntai could not be reached."""
+        site_id = self.site_id()
+        token = self.feed_token()
         ts = str(int(time.time()))
         sig = hmac.new(token.encode('utf-8'),
                        ('changed:%s:%s' % (site_id, ts)).encode('utf-8'),
@@ -217,19 +232,77 @@ class AsyntaiChatbot(models.AbstractModel):
                 self.origin() + '/api/v1/store-feed/changed/',
                 json={'site_id': site_id, 'ts': ts, 'sig': sig}, timeout=10,
                 headers={'Accept': 'application/json',
-                         'User-Agent': 'Asyntai-Odoo-Chatbot/1.1'},
+                         'User-Agent': 'Asyntai-Odoo-Chatbot/1.2'},
             )
         except requests.RequestException as e:
             _logger.info('Asyntai AI Chatbot: sync request failed: %s', e)
-            return False, ('Could not reach Asyntai. Check that this server can '
-                           'make outgoing HTTPS requests.')
+            return None
+        return response.status_code
 
-        if response.status_code in (200, 202):
-            return True, 'Asyntai is reading your site again. This takes a few minutes.'
-        if response.status_code == 403:
-            return False, ('Asyntai did not accept the request. Press Connect again '
-                           'to share your pages and products.')
-        return False, 'Asyntai answered %s. Please try again later.' % response.status_code
+    # Records whose edits change what the AI should know. Prices and stock
+    # are not here: Asyntai reads both live from the feed just before it
+    # quotes them in an answer.
+    CHANGE_MODELS = ('product.template', 'website.page', 'blog.post')
+
+    @api.model
+    def _change_signature(self):
+        """A short text that changes when a product, a page or a blog post
+        is added, edited, archived or deleted.
+
+        Per model: how many records there are (a delete lowers it) and the
+        newest write time (an edit or an archive moves it). For pages the
+        content lives on the page's view, so the views count too.
+        """
+        parts = []
+        for name in self.CHANGE_MODELS:
+            if name not in self.env:
+                continue
+            Model = self.env[name].sudo().with_context(active_test=False)
+            newest = Model.search([], order='write_date desc, id desc', limit=1)
+            parts.append('%s:%d:%s' % (name, Model.search_count([]),
+                                       newest.write_date or ''))
+            if name == 'website.page':
+                views = Model.search([]).mapped('view_id')
+                stamps = [v.write_date for v in views if v.write_date]
+                parts.append('views:%s' % (max(stamps) if stamps else ''))
+        return '|'.join(parts)
+
+    @api.model
+    def _cron_check_changes(self):
+        """The scheduled action: ask Asyntai to read again when the site
+        changed since the last check.
+
+        The first run after an install or a connect only notes where things
+        stand: Asyntai reads the whole site when it connects anyway.
+
+        Asyntai unreachable, or a server error: tried again on the next run.
+        Any other answer is final for this change. A refusal (403) means the
+        site was connected again elsewhere, and repeating it every ten
+        minutes would only add load on both sides.
+        """
+        if not self.site_id() or not self.feed_token() or not self.sharing():
+            return
+        try:
+            signature = self._change_signature()
+        except Exception as e:  # bookkeeping must never break the scheduler
+            _logger.warning('Asyntai AI Chatbot: change check failed: %s', e)
+            return
+
+        previous = self.get('change_signature', '')
+        if signature == previous:
+            return
+        if not previous:
+            self.set('change_signature', signature)
+            return
+
+        code = self._send_changed()
+        if code is None or code >= 500:
+            _logger.info('Asyntai AI Chatbot: change notice not delivered (%s), '
+                         'will try again', code)
+            return
+        if code not in (200, 202):
+            _logger.info('Asyntai AI Chatbot: change notice refused (%s)', code)
+        self.set('change_signature', signature)
 
     @api.model
     def status(self):

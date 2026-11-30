@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- When a product, a page or a blog post changes, ask Asyntai to read
+         the site again, so the chatbot knows the change within minutes
+         instead of at the next daily read. -->
+    <record id="ir_cron_asyntai_chatbot_changes" model="ir.cron">
+        <field name="name">Asyntai AI Chatbot: send site changes</field>
+        <field name="model_id" ref="model_asyntai_chatbot"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_check_changes()</field>
+        <field name="interval_number">10</field>
+        <field name="interval_type">minutes</field>
+        <field name="numbercall">-1</field>
+        <field name="doall" eval="False"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
