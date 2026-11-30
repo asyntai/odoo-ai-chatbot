@@ -31,7 +31,7 @@ Don't have an account yet? Create a free Asyntai account at `asyntai.com/auth <h
 Pages and products
 ==================
 
-The chatbot reads your published website pages, blog posts and products straight from Odoo, so it answers with your current prices and stock, without crawling your site. It reads again every day, and you can press **Sync now** on the settings screen at any time.
+The chatbot reads your published website pages, blog posts and products straight from Odoo, so it answers with your current prices and stock, without crawling your site. When you add or change a product, a page or a blog post, it reads your site again within minutes. It also reads once a day, and you can press **Sync now** on the settings screen at any time.
 
 **Data sharing:** this module works with the Asyntai service (asyntai.com). When you connect, Asyntai reads only what a visitor of your website can already see: published, public pages and blog posts, and published products (names, descriptions, prices and stock). It reads through two read-only, signed feeds and never changes anything on your site. You can switch sharing off on the settings screen at any time, and Asyntai then removes what it read.
 

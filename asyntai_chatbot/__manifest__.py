@@ -5,7 +5,7 @@
 
 {
     'name': 'Asyntai - AI Chatbot',
-    'version': '17.0.1.1.1',
+    'version': '17.0.1.2.0',
     'category': 'Website',
     'summary': 'AI assistant / chatbot – Provides instant answers to your website visitors',
     'description': """
@@ -47,6 +47,7 @@ switch sharing off on the settings screen at any time.
         'views/menu_views.xml',
         'views/res_config_settings_views.xml',
         'views/website_templates.xml',
+        'data/ir_cron.xml',
     ],
     'assets': {
         'web.assets_backend': [
