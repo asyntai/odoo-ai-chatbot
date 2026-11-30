@@ -268,7 +268,7 @@ const AsyntaiAdmin = {
         }
         const sync = result.sync;
         if (!sync) {
-            return 'Asyntai reads your site a few minutes after you connect, then once a day.';
+            return 'Asyntai reads your site a few minutes after you connect, and again within minutes after you change a product, a page or a blog post.';
         }
         if (sync.status === 'syncing') {
             return 'Asyntai is reading your site now.';
